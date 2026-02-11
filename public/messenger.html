@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="/public/manifest.json" />
+  <title>Messengerium PWA</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #eef2ff;
+      --card: #ffffff;
+      --text: #0f172a;
+      --accent: #4f46e5;
+    }
+    [data-theme="dark"] {
+      --bg: #0f172a;
+      --card: #111827;
+      --text: #e5e7eb;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      padding: 20px 24px;
+      background: var(--card);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 8px 16px rgba(0,0,0,0.08);
+    }
+    .container {
+      max-width: 1100px;
+      margin: 24px auto;
+      padding: 0 16px 40px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    .card {
+      background: var(--card);
+      padding: 16px;
+      border-radius: 16px;
+      box-shadow: 0 12px 20px rgba(0,0,0,0.08);
+    }
+    label {
+      display: block;
+      font-weight: 600;
+      margin-top: 12px;
+    }
+    input, textarea, select, button {
+      width: 100%;
+      margin-top: 6px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(148,163,184,0.6);
+      font-size: 14px;
+    }
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+      margin-top: 16px;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .output {
+      background: rgba(15,23,42,0.9);
+      color: #e2e8f0;
+      padding: 12px;
+      border-radius: 10px;
+      min-height: 120px;
+      overflow: auto;
+    }
+    @media (max-width: 860px) {
+      .container { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Messengerium</h1>
+      <p>PWA dashboard for auth, chats, and messaging.</p>
+    </div>
+    <div>
+      <label>Theme
+        <select id="theme" onchange="applyTheme()">
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </label>
+    </div>
+  </header>
+
+  <div class="container">
+    <section class="card">
+      <h2>Authentication</h2>
+      <label>Username / Phone
+        <input id="auth-username" placeholder="user" />
+      </label>
+      <label>Password
+        <input id="auth-password" type="password" placeholder="54322" />
+      </label>
+      <div class="row">
+        <button onclick="login()">Sign in</button>
+        <button onclick="logout()" style="background:#64748b">Log out</button>
+      </div>
+      <label>Remember me
+        <select id="remember-me">
+          <option value="0">No</option>
+          <option value="1">Yes</option>
+        </select>
+      </label>
+      <label>Phone confirm
+        <input id="confirm-phone" placeholder="+123456" />
+      </label>
+      <button onclick="requestPhone()">Request Phone Code</button>
+      <label>Phone code
+        <input id="confirm-phone-code" placeholder="123456" />
+      </label>
+      <button onclick="confirmPhone()">Confirm Phone</button>
+    </section>
+
+    <section class="card">
+      <h2>Chat & Message</h2>
+      <label>Chat ID
+        <input id="chat-id" placeholder="1" />
+      </label>
+      <label>Message
+        <textarea id="message-body" rows="4" placeholder="Hello" ></textarea>
+      </label>
+      <button onclick="sendMessage()">Send</button>
+      <label>Search
+        <input id="search-term" placeholder="Search users or chats" />
+      </label>
+      <button onclick="searchAll()">Search</button>
+    </section>
+
+    <section class="card">
+      <h2>Settings</h2>
+      <label>Profile name
+        <input id="profile-name" placeholder="Nickname" />
+      </label>
+      <label>Bio
+        <textarea id="profile-bio" rows="3" placeholder="Bio"></textarea>
+      </label>
+      <button onclick="updateProfile()">Save Profile</button>
+      <label>Profile image URL
+        <input id="profile-image" placeholder="https://" />
+      </label>
+      <button onclick="updateProfileImage()">Update Image</button>
+    </section>
+
+    <section class="card">
+      <h2>API Output</h2>
+      <pre class="output" id="output">Ready.</pre>
+    </section>
+  </div>
+
+  <script>
+    let token = localStorage.getItem("authToken");
+    const output = document.getElementById("output");
+
+    function setOutput(data) {
+      output.textContent = JSON.stringify(data, null, 2);
+    }
+
+    function applyTheme() {
+      const theme = document.getElementById("theme").value;
+      document.body.dataset.theme = theme;
+      localStorage.setItem("theme", theme);
+    }
+
+    async function request(action, payload = {}) {
+      const response = await fetch(`/api.php?action=${action}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ action, ...payload }),
+      });
+      const data = await response.json();
+      setOutput(data);
+      return data;
+    }
+
+    async function login() {
+      const username = document.getElementById("auth-username").value;
+      const password = document.getElementById("auth-password").value;
+      const remember_me = document.getElementById("remember-me").value === "1";
+      const data = await request("auth.login", { username, password, remember_me, device_name: "PWA", device_type: "web" });
+      if (data.ok) {
+        token = data.token;
+        localStorage.setItem("authToken", token);
+      }
+    }
+
+    async function logout() {
+      if (!token) {
+        setOutput({ ok: false, error: "No token" });
+        return;
+      }
+      await request("auth.logout");
+      token = null;
+      localStorage.removeItem("authToken");
+    }
+
+    async function requestPhone() {
+      const phone = document.getElementById("confirm-phone").value;
+      await request("auth.request_phone_confirm", { phone });
+    }
+
+    async function confirmPhone() {
+      const code = document.getElementById("confirm-phone-code").value;
+      await request("auth.confirm_phone", { code });
+    }
+
+    async function sendMessage() {
+      const chat_id = parseInt(document.getElementById("chat-id").value || "0", 10);
+      const body = document.getElementById("message-body").value;
+      await request("message.send", { chat_id, message_type: "text", body });
+    }
+
+    async function searchAll() {
+      const query = document.getElementById("search-term").value;
+      await request("search", { query });
+    }
+
+    async function updateProfile() {
+      const nickname = document.getElementById("profile-name").value;
+      const bio = document.getElementById("profile-bio").value;
+      await request("profile.update", { nickname, bio });
+    }
+
+    async function updateProfileImage() {
+      const profile_picture_url = document.getElementById("profile-image").value;
+      await request("profile.update", { profile_picture_url });
+    }
+
+    document.getElementById("theme").value = localStorage.getItem("theme") || "light";
+    applyTheme();
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/public/sw.js");
+    }
+  </script>
+</body>
+</html>
