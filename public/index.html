@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Messengerium</title>
+  <style>
+    body {
+      font-family: "Segoe UI", sans-serif;
+      margin: 0;
+      background: #f4f7fb;
+      color: #1a1a1a;
+    }
+    header {
+      background: #1c3f8a;
+      color: #fff;
+      padding: 24px;
+    }
+    main {
+      max-width: 980px;
+      margin: 24px auto;
+      padding: 0 16px 48px;
+    }
+    .grid {
+      display: grid;
+      gap: 16px;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    }
+    section {
+      background: #fff;
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+    }
+    label {
+      display: block;
+      margin-top: 12px;
+      font-weight: 600;
+    }
+    input, select, textarea, button {
+      width: 100%;
+      margin-top: 6px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #ccd6e0;
+      font-size: 14px;
+      box-sizing: border-box;
+    }
+    button {
+      background: #1c3f8a;
+      color: #fff;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+      margin-top: 16px;
+    }
+    button.secondary {
+      background: #f1f4f9;
+      color: #1c3f8a;
+    }
+    pre {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 12px;
+      border-radius: 8px;
+      overflow: auto;
+      max-height: 220px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Messengerium API Console</h1>
+    <p>Login, create chats, and send messages through the PHP backend.</p>
+  </header>
+  <main>
+    <div class="grid">
+      <section>
+        <h2>Login</h2>
+        <label>Username / Phone
+          <input id="login-username" placeholder="user" />
+        </label>
+        <label>Password
+          <input id="login-password" type="password" placeholder="54322" />
+        </label>
+        <button onclick="login()">Login</button>
+        <button class="secondary" onclick="logout()">Logout</button>
+      </section>
+
+      <section>
+        <h2>Create Chat</h2>
+        <label>Chat type
+          <select id="chat-type">
+            <option value="private">private</option>
+            <option value="group">group</option>
+            <option value="room">room</option>
+          </select>
+        </label>
+        <label>Chat name
+          <input id="chat-name" placeholder="Project Team" />
+        </label>
+        <label>Public chat?
+          <select id="chat-public">
+            <option value="0">No</option>
+            <option value="1">Yes</option>
+          </select>
+        </label>
+        <button onclick="createChat()">Create</button>
+      </section>
+
+      <section>
+        <h2>Send Message</h2>
+        <label>Chat ID
+          <input id="message-chat-id" placeholder="1" />
+        </label>
+        <label>Message type
+          <select id="message-type">
+            <option value="text">text</option>
+            <option value="long_text">long_text</option>
+            <option value="image">image</option>
+            <option value="file">file</option>
+            <option value="location">location</option>
+          </select>
+        </label>
+        <label>Message body
+          <textarea id="message-body" rows="4" placeholder="Hello world"></textarea>
+        </label>
+        <button onclick="sendMessage()">Send</button>
+      </section>
+
+      <section>
+        <h2>API Response</h2>
+        <pre id="output">Awaiting request...</pre>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    let authToken = null;
+
+    async function request(action, payload = {}) {
+      const response = await fetch(`/api.php?action=${action}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(authToken ? { "Authorization": `Bearer ${authToken}` } : {}),
+        },
+        body: JSON.stringify({ action, ...payload }),
+      });
+      const data = await response.json();
+      document.getElementById("output").textContent = JSON.stringify(data, null, 2);
+      return data;
+    }
+
+    async function login() {
+      const username = document.getElementById("login-username").value;
+      const password = document.getElementById("login-password").value;
+      const data = await request("auth.login", { username, password });
+      if (data.ok) {
+        authToken = data.token;
+      }
+    }
+
+    async function logout() {
+      if (!authToken) {
+        document.getElementById("output").textContent = "No token available.";
+        return;
+      }
+      await request("auth.logout");
+      authToken = null;
+    }
+
+    async function createChat() {
+      const chat_type = document.getElementById("chat-type").value;
+      const name = document.getElementById("chat-name").value;
+      const is_public = parseInt(document.getElementById("chat-public").value, 10);
+      await request("chat.create", { chat_type, name, is_public });
+    }
+
+    async function sendMessage() {
+      const chat_id = parseInt(document.getElementById("message-chat-id").value, 10);
+      const message_type = document.getElementById("message-type").value;
+      const body = document.getElementById("message-body").value;
+      await request("message.send", { chat_id, message_type, body });
+    }
+  </script>
+</body>
+</html>
