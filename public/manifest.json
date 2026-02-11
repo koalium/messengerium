@@ -1,0 +1,15 @@
+{
+  "name": "Messengerium",
+  "short_name": "Messengerium",
+  "start_url": "/public/messenger.html",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAQCAYAAABAfUpZAAAAEUlEQVR4nGNk+M9Qz0AEYBxVSF8AABm4A8YNYmxNAAAAAElFTkSuQmCC",
+      "sizes": "64x16",
+      "type": "image/png"
+    }
+  ]
+}
